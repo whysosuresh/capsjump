@@ -47,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let addTab = AddTab()
     private let browsers = BrowserTracker()
     private let editor = Editor()
+    private lazy var check = CheckConfig { [weak self] showingProblems in
+        self?.editor.open(showingProblems: showingProblems)
+    }
     private lazy var welcome = Welcome(keys: keys, notifier: notifier) { [weak self] showingProblems in
         self?.editor.open(showingProblems: showingProblems)
     }
@@ -167,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             addCurrentTab: { [weak self] in self?.addCurrentTab() },
             editConfig: { [weak self] showingProblems in self?.editor.open(showingProblems: showingProblems) },
             openWelcome: { [weak self] in self?.welcome.open() },
+            checkConfig: { [weak self] in self?.check.open() },
             quit: { [weak self] in self?.quitAsked(nil) }
         ))
         keys.onChange = { [weak self, weak menu] in

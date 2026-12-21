@@ -8,7 +8,8 @@
 // would move things on (Finish Setting Up…, Resume Keys, Fix the Config…); Pause shows
 // only while there are keys to pause. Below: turn the tab in front of Chrome into a site
 // with a key (while Chrome runs), the config's own window, the file itself in an editor
-// (writing the starter file first when there is none), what `capsjump check` would show,
+// (writing the starter file first when there is none), what `capsjump check` would show
+// (in its own window, CheckWindow.swift),
 // the Welcome window, starting at login, About and Quit.
 
 import AppKit
@@ -29,6 +30,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         /// Opens the config window; true picks the first row with a problem.
         let editConfig: @MainActor (_ showingProblems: Bool) -> Void
         let openWelcome: @MainActor () -> Void
+        /// Opens Check Config's window.
+        let checkConfig: @MainActor () -> Void
         let quit: @MainActor () -> Void
     }
 
@@ -156,37 +159,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func openConfigFile() { ConfigFileOpener.open() }
 
-    @objc private func checkConfig() {
-        let configPath = Paths.config()
-        let configText = try? String(contentsOf: configPath, encoding: .utf8)
-        var findings = Checkup.run(
-            configText: configText,
-            configPath: configPath.path,
-            lists: Inputs.lists(),
-            lookup: Lookup.thisMac
-        )
-        if let layout = Checkup.layout(configText: configText, configPath: configPath.path) {
-            findings.append(layout)
-        }
-        findings += KeyState.findings(config: try? Inputs.config(), running: true)
-
-        let alert = NSAlert()
-        let problems = findings.filter { $0.level == .problem }.count
-        alert.messageText = problems == 0 ? "The config is fine" : "The config has \(problems) \(problems == 1 ? "problem" : "problems")"
-        alert.informativeText = findings.map { finding in
-            switch finding.level {
-            case .ok: "✓ \(finding.text)"
-            case .note: "• \(finding.text)"
-            case .problem: "✗ \(finding.text)"
-            }
-        }.joined(separator: "\n")
-        alert.addButton(withTitle: "Done")
-        alert.addButton(withTitle: "Edit Config…")
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertSecondButtonReturn {
-            actions.editConfig(problems > 0)
-        }
-    }
+    @objc private func checkConfig() { actions.checkConfig() }
 }
 
 /// The config in the editor that opens .yaml files, written as the starter first when there
