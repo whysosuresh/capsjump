@@ -2,11 +2,13 @@
 // latest release (one request, carrying only the app's name and version as its user agent),
 // reads the Developer ID team a copy of the app is signed with, finds the Homebrew that
 // installed CapsJump, and runs an update by one of two routes. Through Homebrew, a script
-// started here outlives CapsJump: it refreshes CapsJump's tap (Homebrew's own refresh can
-// lag a release by hours), runs `brew upgrade --cask capsjump`, which quits CapsJump and swaps
-// it, and opens CapsJump again. Otherwise the zip is downloaded and unpacked beside the app,
+// started here outlives CapsJump: once CapsJump has quit, it refreshes CapsJump's tap
+// (Homebrew's own refresh can lag a release by hours), runs `brew upgrade --cask capsjump`,
+// and opens CapsJump again. Otherwise the zip is downloaded and unpacked beside the app,
 // accepted only when it is CapsJump signed by the same team at the version the release
-// claims, swapped in place, and opened again once this copy has quit. Either way the last
+// claims, swapped in place, and opened again once this copy has quit. Through Homebrew too,
+// CapsJump quits itself and the script waits for it: Homebrew won't quit an app it runs
+// inside, and the script runs inside CapsJump. Either way the last
 // step leaves one line in the result file for the next launch, and the script writes its
 // output to ~/Library/Logs/CapsJump/update.log.
 
@@ -92,14 +94,23 @@ public enum Updater {
         FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path)
     }
 
-    /// Starts the Homebrew update, which quits this copy; the script opens `app` when done.
-    public static func startHomebrew(brew: String, app: URL, version: String) throws(UpdaterError) {
+    /// Starts the Homebrew update. It waits for process `pid`, this copy, to quit, which the
+    /// caller does next, then upgrades and opens `app`. `log` and `result` are for tests.
+    public static func startHomebrew(
+        brew: String,
+        app: URL,
+        version: String,
+        after pid: Int32,
+        log: URL = Updater.log,
+        result: URL = Updater.resultFile
+    ) throws(UpdaterError) {
         let script = """
         set -u
-        log="$1"; brew="$2"; app="$3"; result="$4"; version="$5"; tap="\(Update.owner)/tap"
+        log="$1"; brew="$2"; app="$3"; result="$4"; version="$5"; pid="$6"; tap="\(Update.owner)/tap"
         mkdir -p "$(dirname "$log")" "$(dirname "$result")"
         exec >>"$log" 2>&1
-        echo "== $(date): updating to $version through Homebrew"
+        echo "== $(date): updating to $version through Homebrew, once CapsJump (pid $pid) quits"
+        while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
         export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1
         export PATH="$(dirname "$brew"):/usr/bin:/bin:/usr/sbin:/sbin"
         repo="$("$brew" --repository "$tap")"
@@ -110,7 +121,7 @@ public enum Updater {
         pgrep -qx CapsJump || open "$app"
         echo "== $(date): done ($code)"
         """
-        try detach(script, arguments: [log.path, brew, app.path, resultFile.path, version])
+        try detach(script, arguments: [log.path, brew, app.path, result.path, version, String(pid)])
     }
 
     /// Downloads and unpacks `release` beside `app`, and returns the new copy once it is
