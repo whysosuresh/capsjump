@@ -4,9 +4,9 @@
 // at the top of the menu, and nothing pops up. Check for Updates… reads it at once and
 // answers either way. Updating asks first, settles unsaved edits in the config window (an
 // update quits CapsJump), then takes the route Update.route picks: Homebrew, the download, or
-// a sentence saying how to update by hand. A Homebrew update that fails before it quits
-// CapsJump is reported while CapsJump still runs; every other outcome is said by the next
-// launch, from the line the updater left. Every check and update is logged under "update".
+// a sentence saying how to update by hand. Both routes quit CapsJump themselves (Homebrew
+// won't quit an app it runs inside) and leave the reopening to the updater's script, so the
+// next launch says how it went, from the line the updater left. Every check and update is logged under "update".
 
 import AppKit
 import CapsJumpCore
@@ -27,7 +27,6 @@ final class Updates {
     private static let automaticKey = "checksForUpdates"
     private static let lastCheckKey = "lastUpdateCheck"
     private static let tick = Duration.seconds(3600)
-    private static let homebrewWatch = Duration.seconds(600)
 
     init(notifier: Notifier) {
         self.notifier = notifier
@@ -129,8 +128,8 @@ final class Updates {
             case let .homebrew(brew):
                 logger.notice("updating to \(release.version, privacy: .public) through \(brew, privacy: .public)")
                 notifier.post("Updating CapsJump to \(release.version) with Homebrew; it quits and reopens by itself.")
-                try Updater.startHomebrew(brew: brew, app: app, version: release.version)
-                await watchHomebrew()
+                try Updater.startHomebrew(brew: brew, app: app, version: release.version, after: ProcessInfo.processInfo.processIdentifier)
+                NSApp.terminate(nil)
             case let .replace(path):
                 logger.notice("updating to \(release.version, privacy: .public) by download")
                 guard let team = Updater.team(of: app) else { return }
@@ -150,19 +149,5 @@ final class Updates {
     /// "the download failed: …" as a sentence of its own.
     private static func sentence(_ text: String) -> String {
         text.prefix(1).uppercased() + text.dropFirst() + "."
-    }
-
-    /// Homebrew quits CapsJump once it gets that far; if a result turns up while CapsJump
-    /// still runs, it failed before then, and is said now.
-    private func watchHomebrew() async {
-        let deadline = ContinuousClock.now + Self.homebrewWatch
-        while ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .seconds(2))
-            if let outcome = Update.outcome(of: Updater.takeResult(), running: AppVersion.current) {
-                logger.notice("\(outcome, privacy: .public)")
-                notifier.post(outcome)
-                return
-            }
-        }
     }
 }
