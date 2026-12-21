@@ -24,8 +24,8 @@
   <main>
     <section class="page">
       <h1>Privacy policy</h1>
-      <p class="fine">Last updated October 24, 2026.</p>
-      <p>CapsJump never sends anything about you anywhere. The app has no analytics and no crash reporting, there's no account, and it makes no network connections of its own.</p>
+      <p class="fine">Last updated December 21, 2026.</p>
+      <p>CapsJump never sends anything about you anywhere. The app has no analytics and no crash reporting, and there's no account. The only connection it makes of its own is to ask GitHub whether a newer version is out, and you can turn that off.</p>
 
       <h2>What stays on your Mac</h2>
       <ul>
@@ -39,6 +39,13 @@
         <li>The icons and account pictures in the config window are the ones Chrome or Brave already saved on your Mac. CapsJump reads them there and fetches nothing.</li>
         <li>Accessibility lets CapsJump handle your shortcuts and move windows. Access to Chrome or Brave lets it find and switch tabs. CapsJump uses both only on your Mac.</li>
         <li>When CapsJump opens a site or an app for you, that site or app makes its own connections, under its own privacy policy.</li>
+      </ul>
+
+      <h2>Checking for updates</h2>
+      <ul>
+        <li>Once a day, CapsJump asks GitHub for the latest release of CapsJump. The request names only the app and its version (for example <code>CapsJump/0.9.12</code>). It carries nothing about you, your keys or your Mac. GitHub sees your IP address, as it does for any visit, and handles it as its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Privacy Statement</a> describes.</li>
+        <li>Untick <strong>Check for Updates Automatically</strong> in CapsJump's menu and the daily check stops. CapsJump then connects only when you choose <strong>Check for Updates…</strong> or <strong>Update</strong>.</li>
+        <li>Updating downloads the new version from GitHub, or asks Homebrew to, if Homebrew installed CapsJump. How it went is written to <code>~/Library/Logs/CapsJump/update.log</code> on your Mac.</li>
       </ul>
 
       <h2>This website</h2>

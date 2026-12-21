@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var check = CheckConfig { [weak self] showingProblems in
         self?.editor.open(showingProblems: showingProblems)
     }
+    private lazy var updates = Updates(notifier: notifier)
     private lazy var welcome = Welcome(keys: keys, notifier: notifier) { [weak self] showingProblems in
         self?.editor.open(showingProblems: showingProblems)
     }
@@ -166,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startUp(openedByPerson: Bool) {
         started = true
         MainMenu.install(quitTarget: self, quit: #selector(quitAsked(_:)))
-        let menu = StatusMenu(keys: keys, actions: StatusMenu.Actions(
+        let menu = StatusMenu(keys: keys, updates: updates, actions: StatusMenu.Actions(
             addCurrentTab: { [weak self] in self?.addCurrentTab() },
             editConfig: { [weak self] showingProblems in self?.editor.open(showingProblems: showingProblems) },
             openWelcome: { [weak self] in self?.welcome.open() },
@@ -182,7 +183,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editor.listening = keys.listening
         addTab.listening = keys.listening
         self.menu = menu
+        updates.mayQuit = { [weak self] in self?.editor.mayQuit() ?? true }
         keys.start()
+        updates.start()
         guard openedByPerson else { return }
         if keys.status.needsSetup && !WelcomeMemory.closedOnce {
             logger.notice("launch: not set up yet; opening the Welcome window")

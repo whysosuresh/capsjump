@@ -163,6 +163,8 @@ CapsJump puts its mark in the menu bar: filled while it has Caps Lock, dimmed wh
 - **Check Config**: shows what `capsjump check` shows, with a button to Edit Config….
 - **Getting Started…**: the Welcome window again, with every permission's state.
 - **Start at Login**: whether CapsJump starts when you log in.
+- **Check for Updates…**: asks GitHub for the latest release and offers to update. An update quits CapsJump for a moment and reopens it. A copy Homebrew installed updates through Homebrew; a downloaded copy downloads the new zip and swaps itself in, once it's sure the zip holds CapsJump signed by the same developer. A copy built from source only checks.
+- **Check for Updates Automatically**: on by default. Once a day CapsJump checks by itself, and when a newer version is out, the menu leads with **Update to …**. Nothing pops up. Untick it and CapsJump makes no connections unless you ask; the [privacy policy](https://capsjump.com/privacy.html) says what the check sends.
 - **About CapsJump**: the version, in macOS's own About panel.
 - **Quit CapsJump**: gives Caps Lock back. It starts again at the next login, unless Start at Login is off. Quitting from outside (`capsjump quit`, Homebrew, logging out) never waits on unsaved changes in the window; it drops them, because Caps Lock coming back matters more.
 
