@@ -9,8 +9,9 @@
 // only while there are keys to pause. Below: turn the tab in front of Chrome into a site
 // with a key (while Chrome runs), the config's own window, the file itself in an editor
 // (writing the starter file first when there is none), what `capsjump check` would show
-// (in its own window, CheckWindow.swift),
-// the Welcome window, starting at login, About and Quit.
+// (in its own window, CheckWindow.swift), the Welcome window, starting at login, checking
+// for updates (and whether that happens by itself, once a day), About and Quit. A newer
+// version, once a check found one, puts "Update to …" right under the keys' line.
 
 import AppKit
 import CapsJumpChrome
@@ -22,6 +23,7 @@ import ServiceManagement
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let keys: Keys
+    private let updates: Updates
     private let actions: Actions
 
     /// What the menu's items ask of the app.
@@ -35,8 +37,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let quit: @MainActor () -> Void
     }
 
-    init(keys: Keys, actions: Actions) {
+    init(keys: Keys, updates: Updates, actions: Actions) {
         self.keys = keys
+        self.updates = updates
         self.actions = actions
         super.init()
         let menu = NSMenu()
@@ -90,6 +93,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if let problem = status.problem {
             menu.addItem(label(problem))
         }
+        if let release = updates.available {
+            menu.addItem(action("Update to \(release.version)…", #selector(updateNow)))
+        }
         menu.addItem(.separator())
         switch status.nextStep {
         case .allowAccessibility, .chooseKeys:
@@ -120,6 +126,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let login = action("Start at Login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
+        menu.addItem(.separator())
+        menu.addItem(action("Check for Updates…", #selector(checkForUpdates)))
+        let automatic = action("Check for Updates Automatically", #selector(toggleAutomaticUpdates))
+        automatic.state = updates.checksAutomatically ? .on : .off
+        menu.addItem(automatic)
         menu.addItem(.separator())
         menu.addItem(action("About CapsJump", #selector(about)))
         menu.addItem(action("Quit CapsJump", #selector(quit), key: "q"))
@@ -156,6 +167,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func openWelcome() { actions.openWelcome() }
 
     @objc private func about() { AboutPanel.show() }
+
+    @objc private func updateNow() {
+        if let release = updates.available { updates.offer(release) }
+    }
+
+    @objc private func checkForUpdates() { updates.checkNow() }
+
+    @objc private func toggleAutomaticUpdates() { updates.checksAutomatically.toggle() }
 
     @objc private func openConfigFile() { ConfigFileOpener.open() }
 
