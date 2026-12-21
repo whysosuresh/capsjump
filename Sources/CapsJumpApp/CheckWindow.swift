@@ -5,7 +5,10 @@
 // that alert's buttons off the bottom with no way to close it. Done, Return and Escape close
 // it; Edit Config… shows while there are problems and opens the config window at the first.
 // Opening it again checks again and brings the same window forward. Text can be selected,
-// to copy a problem into an issue or a chat.
+// to copy a problem into an issue or a chat. Nothing holds keyboard focus as it opens: with
+// Full Keyboard Access on, macOS would focus the first control, the fold, and ring it; Tab
+// still reaches every control. The fold is a plain button, so its ring, once tabbed to,
+// fits it.
 
 import AppKit
 import CapsJumpChrome
@@ -51,7 +54,7 @@ final class CheckConfig: NSObject, NSWindowDelegate {
     func open() {
         model.check()
         if let window {
-            AppWindows.show(window)
+            show(window)
             return
         }
         let view = CheckView(
@@ -70,7 +73,13 @@ final class CheckConfig: NSObject, NSWindowDelegate {
         window.delegate = self
         window.center()
         self.window = window
+        show(window)
+    }
+
+    /// Brings `window` forward with nothing focused, once SwiftUI has picked its first control.
+    private func show(_ window: NSWindow) {
         AppWindows.show(window)
+        Task { @MainActor [weak window] in window?.makeFirstResponder(nil) }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -157,17 +166,27 @@ struct CheckView: View {
                 row(finding, symbol: "info.circle.fill", tint: .secondary)
             }
             if let label = summary.passedLabel {
-                DisclosureGroup(isExpanded: $showsPassed) {
+                Button {
+                    showsPassed.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .rotationEffect(.degrees(showsPassed ? 90 : 0))
+                            .frame(width: 16)
+                        Text(label)
+                    }
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(showsPassed ? "shown" : "hidden")
+                if showsPassed {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(summary.passed.enumerated()), id: \.offset) { _, finding in
                             row(finding, symbol: "checkmark", tint: .secondary)
                         }
                     }
-                    .padding(.top, 6)
-                } label: {
-                    Text(label)
-                        .foregroundStyle(.secondary)
-                        .onTapGesture { showsPassed.toggle() }
                 }
             }
         }
