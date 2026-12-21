@@ -146,11 +146,15 @@ Then ask in your own words: "Caps Lock + G should open our pull requests in my w
 
 While CapsJump runs, macOS's own key mapping (the one `hidutil` sets) turns Caps Lock into F18, a key no keyboard has, and CapsJump watches for it. Caps Lock then no longer types capitals when pressed alone. Miss SHOUTING? Hold Shift and press Caps Lock: its light comes on and letters type in capitals until you do it again. Holding Caps Lock with a key still runs that key, and saving the config leaves the light as it is. CapsJump gives Caps Lock back whenever it quits: from its own quit, at logout, when stopped, and when uninstalled with Homebrew. If it ever crashes, Caps Lock stops working as Caps Lock until CapsJump starts again or the Mac restarts (some apps, Terminal among them, type a stray character when it's pressed), and capitals left on stay on: once CapsJump is back, Shift + Caps Lock switches them off.
 
-macOS keeps every app's shortcuts out of password fields, so the keys do nothing while one has focus, Shift + Caps Lock included: switch capitals off before you click into one. They work again as soon as you leave it.
+## Password fields pause the keys
+
+CapsJump hears its keys through a macOS event tap. While an app has a password field in focus, it turns on macOS secure input, and macOS stops handing keys to every event tap, CapsJump's included, so the keys do nothing, Shift + Caps Lock included: switch capitals off before you click into one. Every shortcut tool built this way pauses in the same place; only a tool that installs its own keyboard driver doesn't, and CapsJump doesn't install one.
+
+The pause lasts as long as that app holds secure input, which can be longer than you spend in the field: a page still sitting on its login form after you press Return, a `sudo` prompt, a password manager's popup, or Terminal or iTerm2 with Secure Keyboard Entry turned on. CapsJump can't end it early, but it tells you: the menu bar icon dims, its menu reads **Paused by a password field**, and the first time you press Caps Lock during the pause a notification says so. Click out of the field, or switch to another app and back, and the keys work the moment the app lets go. If they stay paused after you've switched apps, an app in the background still holds secure input; quitting the app that last asked for a password ends it. (CapsJump doesn't name the app: when a background app holds secure input, macOS reports the app in front instead.)
 
 ## Pause, quit or turn it off
 
-CapsJump puts its mark in the menu bar: filled while it has Caps Lock, dimmed while it doesn't (paused, or no keys), and with a small dot while something waits on you (not set up yet, Accessibility missing, or a config with a problem). Its menu starts with CapsJump's version and what the keys are doing, then the one thing that would move things on, when there is one: **Finish Setting Up…**, **Resume Keys** or **Fix the Config…**. Then:
+CapsJump puts its mark in the menu bar: filled while it has Caps Lock, dimmed while it doesn't (paused, or no keys) or while a password field holds the keys, and with a small dot while something waits on you (not set up yet, Accessibility missing, or a config with a problem). Its menu starts with CapsJump's version and what the keys are doing, then the one thing that would move things on, when there is one: **Finish Setting Up…**, **Resume Keys** or **Fix the Config…**. Then:
 
 - **Pause Keys**: gives Caps Lock back until you choose Resume Keys. A pause lasts across restarts. Shown while there are keys to pause.
 - **Add Current Tab…**: turns the tab in front of Chrome or Brave into a site with a key. The page and its account come filled in, with a free key suggested; to change it, click the key and press the one you want. Click Add, and Caps Lock with that key lands there from then on. If the page is already one of your sites, it offers that site another key instead.
@@ -224,7 +228,7 @@ A local build is signed ad hoc, and macOS ties its permissions to that exact bui
 
 Layout:
 
-- `Sources/CapsJumpCore`: all the rules (reading, checking and writing the config, key names, what each key event does, window frames, browser profiles, links, window pairing, choosing a tab), with no system calls. Nearly every test is here.
+- `Sources/CapsJumpCore`: all the rules (reading, checking and writing the config, key names, what each key event does, window frames, browser profiles, links, window pairing, choosing a tab, what a password field's pause says), with no system calls. Nearly every test is here.
 - `Sources/CapsJumpChrome`: the live side of a jump: Apple Events to Chrome or Brave, Accessibility, launching the browser, permissions.
 - `Sources/CapsJumpSystem`: the live side of the keys: the Caps Lock mapping, the event tap, watching and saving the config, moving windows, opening apps and links. Saving has its own tests, on a real disk, because its bugs would lose your file.
 - `Sources/CapsJumpApp`: the background app that runs the keys and receives `capsjump://` links.

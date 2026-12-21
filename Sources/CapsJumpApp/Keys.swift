@@ -13,7 +13,13 @@
 // actions, and the Welcome window for its window keys and unbound ones only; that ends
 // whenever CapsJump stops being the active app, so nothing left listening can keep the
 // keys from working elsewhere. Caps Lock pressed with Shift switches its lock and logs
-// which way it went.
+// which way it went. While the keys run, secure input is read twice a second, and ten times
+// a second while an app holds it: a password field takes it when it gains focus, which no
+// notification reports. Each pause redraws the menu, logs as it starts and ends, and, the
+// first time Caps Lock is pressed during it, posts a notification that says what lets the
+// keys back in. The log carries the app macOS names as holding secure input and the app in
+// front; macOS names the app in front when a background app holds it, so only the log,
+// never the menu, shows the name.
 
 import CapsJumpChrome
 import CapsJumpCore
@@ -35,6 +41,10 @@ final class Keys {
     private var waitingForAccess: Task<Void, Never>?
     private var refusedWhileTrusted = false
     private static let accessibilityPause = Duration.seconds(2)
+    private var passwordWatch = PasswordPauseWatch()
+    private var watchingPasswords: Task<Void, Never>?
+    private static let passwordRead = Duration.milliseconds(500)
+    private static let passwordReadWhilePaused = Duration.milliseconds(100)
     var onChange: (@MainActor () -> Void)?
 
     init(notifier: Notifier, onAction: @escaping @MainActor (KeyAction) -> Void) {
@@ -73,7 +83,8 @@ final class Keys {
             config: config,
             configBroken: lastNotice != nil,
             tapRunning: layer.isRunning,
-            accessibility: AXIsProcessTrusted()
+            accessibility: AXIsProcessTrusted(),
+            passwordPause: passwordWatch.isOn
         )
     }
 
@@ -106,6 +117,7 @@ final class Keys {
 
     /// Gives Caps Lock back and stops the tap.
     func stop() {
+        watchPasswords(false)
         KeyMapping.apply(false)
         layer.stop()
     }
@@ -138,10 +150,12 @@ final class Keys {
         let active = Pause.isOn ? nil : config
         layer.update(active.map(KeyRules.bindings(for:)) ?? [:])
         guard active?.takesCapsLock == true else {
+            watchPasswords(false)
             KeyMapping.apply(false)
             return
         }
         guard layer.start() else {
+            watchPasswords(false)
             KeyMapping.apply(false)
             if !AXIsProcessTrusted() {
                 logger.error("the event tap was refused; Accessibility is missing")
@@ -160,6 +174,58 @@ final class Keys {
             logger.error("the system refused the Caps Lock mapping")
             notifier.post("macOS refused to let CapsJump take Caps Lock, so the keys do nothing")
         }
+        watchPasswords(true)
+    }
+
+    /// Starts or stops reading secure input; stopping ends a pause there was.
+    private func watchPasswords(_ on: Bool) {
+        if on {
+            guard watchingPasswords == nil else { return }
+            watchingPasswords = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    readPasswordPause()
+                    try? await Task.sleep(for: passwordWatch.isOn ? Self.passwordReadWhilePaused : Self.passwordRead)
+                }
+            }
+        } else {
+            watchingPasswords?.cancel()
+            watchingPasswords = nil
+            handle(passwordWatch.end(at: Self.now))
+        }
+    }
+
+    private func readPasswordPause() {
+        let holding = SecureInput.isOn
+        handle(passwordWatch.read(holding: holding, capsHeld: holding && SecureInput.capsLockHeld, at: Self.now))
+    }
+
+    private func handle(_ events: [PasswordPauseEvent]) {
+        for event in events {
+            switch event {
+            case .began:
+                logger.notice("secure input on (\(Self.holders(), privacy: .public)); the keys wait")
+                onChange?()
+            case let .ended(seconds):
+                logger.notice("secure input off after \(seconds, format: .fixed(precision: 1), privacy: .public) s; the keys work again")
+                onChange?()
+            case .notice:
+                logger.notice("Caps Lock pressed during secure input (\(Self.holders(), privacy: .public))")
+                notifier.post(PasswordPause.notice)
+            }
+        }
+    }
+
+    /// The app macOS names as holding secure input, and the app in front, for the log.
+    private static func holders() -> String {
+        let named = SecureInput.holderPID.map { "\(SecureInput.name(of: $0) ?? "?") pid \($0)" } ?? "none"
+        let front = NSWorkspace.shared.frontmostApplication.map { "\($0.localizedName ?? "?") pid \($0.processIdentifier)" } ?? "none"
+        return "macOS names \(named); in front: \(front)"
+    }
+
+    /// Seconds on a clock that only moves forward.
+    private static var now: Double {
+        ProcessInfo.processInfo.systemUptime
     }
 
     private func waitForAccessibility() {
