@@ -3,7 +3,8 @@
 // `KeyRules` decide, so the rules live in Core. The tap's run-loop source sits on the main
 // run loop, which is the only reason the C callback may assume the main actor. Whether
 // Caps Lock is held is asked of the system on every event. When macOS switches the tap off
-// (a slow callback, or secure input), it is switched straight back on. A key the rules hand
+// (a slow callback), it is switched straight back on. Secure input never switches it off:
+// macOS just hands it no keys until the password field lets go. A key the rules hand
 // to a listener reaches it on the main actor's next turn, with what it is bound to, never
 // inside the callback, so the tap never waits on a view. Caps Lock pressed with Shift calls
 // `onCapsLock` inside the callback, since switching the lock is one quick system call.

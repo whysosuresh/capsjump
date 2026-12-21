@@ -2,6 +2,8 @@
 // so macOS colours it for the menu bar; dimmed while CapsJump doesn't have Caps Lock, and
 // with a small dot while something waits on the person (not set up yet, Accessibility
 // missing, a broken config), so a pause, which is a choice, never looks like a problem.
+// It dims too while a password field keeps every key from CapsJump, and the menu then
+// says what lets the keys back in.
 // Its menu opens with the version and what the keys are doing, then the one step that
 // would move things on (Finish Setting Up…, Resume Keys, Fix the Config…); Pause shows
 // only while there are keys to pause. Below: turn the tab in front of Chrome into a site
@@ -73,7 +75,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func refresh() {
         let status = keys.status
         item.button?.image = status.needsYou ? Self.markWithDot : Self.mark
-        item.button?.appearsDisabled = !status.active
+        item.button?.appearsDisabled = !status.active || status.held
         item.button?.toolTip = "CapsJump \(AppVersion.current): \(status.title)"
     }
 

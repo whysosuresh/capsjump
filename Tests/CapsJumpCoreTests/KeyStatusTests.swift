@@ -17,9 +17,32 @@ import Testing
         config: Config?,
         broken: Bool = false,
         tap: Bool = true,
-        accessibility: Bool = true
+        accessibility: Bool = true,
+        password: Bool = false
     ) -> KeyStatus {
-        KeyStatus.of(paused: paused, config: config, configBroken: broken, tapRunning: tap, accessibility: accessibility)
+        KeyStatus.of(paused: paused, config: config, configBroken: broken, tapRunning: tap, accessibility: accessibility, passwordPause: password)
+    }
+
+    @Test func aPasswordFieldHoldsTheKeysAndSaysWhatLetsThemBack() {
+        #expect(status(config: twoKeys, password: true) == KeyStatus(
+            title: "Paused by a password field",
+            active: true,
+            held: true,
+            problem: "Click out of the field, or switch to another app and back"
+        ))
+    }
+
+    @Test func aPasswordFieldChangesNothingWhileTheKeysAreOff() {
+        #expect(status(paused: true, config: twoKeys, password: true) == status(paused: true, config: twoKeys))
+        #expect(status(config: noKeys, password: true) == status(config: noKeys))
+        #expect(status(config: twoKeys, tap: false, password: true) == status(config: twoKeys, tap: false))
+        #expect(status(config: nil, password: true) == status(config: nil))
+    }
+
+    @Test func aBrokenConfigStillShowsThePasswordPause() {
+        let held = status(config: twoKeys, broken: true, password: true)
+        #expect(held.title == "Paused by a password field")
+        #expect(held.held && held.needsYou && held.nextStep == .fixConfig)
     }
 
     @Test func onCountsTheKeys() {
